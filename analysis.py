@@ -23,28 +23,37 @@ def load_data(url):
     file_list = outer_zip.namelist()
     print(f"Found {len(file_list)} files in outer ZIP")
     
-    # Get the first inner ZIP file
-    first_zip_name = file_list[0]
-    print(f"Opening inner ZIP: {first_zip_name}")
+    #Create an empty list to store each interval's data
+    all_dataframes = []
+
+    #Loop through all inner ZIPs (not just the first one)
+    for i, inner_zip_name in enumerate(file_list):
+        #Show progress every 50 intervals so we know its working
+        if i % 50 == 0:
+            print(f"Processing interval {i+1}/{len(file_list)}...")
+
+        # Extract and open the inner Zip
+        inner_zip_data = outer_zip.read(inner_zip_name)
+        inner_zip = zipfile.ZipFile(io.BytesIO(inner_zip_data))
+
+        # Find the CSV inside
+        inner_files = inner_zip.namelist()
+        csv_file = [f for f in inner_files if f.endswith('.CSV')][0]
+        
+        # Read the CSV into a dataframe
+        with inner_zip.open(csv_file) as file:
+            df = pd.read_csv(file, encoding='latin-1')
+            all_dataframes.append(df)
+
+    # Combine all dataframes into one big Dataframe
+    combined_df = pd.concat(all_dataframes, ignore_index=True)
+
+    print(f"Successfully loaded fully day: {len(combined_df)} total rows")
+    return combined_df
     
-    # Extract and open the inner ZIP
-    inner_zip_data = outer_zip.read(first_zip_name)
-    inner_zip = zipfile.ZipFile(io.BytesIO(inner_zip_data))
-    
-    # Find the CSV inside the inner ZIP
-    inner_files = inner_zip.namelist()
-    csv_file = [f for f in inner_files if f.endswith('.CSV')][0]
-    print(f"Found CSV: {csv_file}")
-    
-    # Read the CSV
-    with inner_zip.open(csv_file) as file:
-        df = pd.read_csv(file, encoding='latin-1')  # Use latin-1 encoding for AEMO data
-    
-    print(f"Loaded {len(df)} rows of data")
-    return df
 
 
-# Use yesterday's date (2025, not 2026!)
+# Test  with one day
 url = "https://nemweb.com.au/Reports/Archive/Dispatch_SCADA/PUBLIC_DISPATCHSCADA_20260217.zip"
 
 data = load_data(url)
@@ -52,5 +61,6 @@ data = load_data(url)
 if data is not None:
     print("\nFirst 5 rows:")
     print(data.head())
-    print("\nColumn names:")
-    print(data.columns.tolist())
+    print("\nLast 5 rows:")
+    print(data.tail())
+    print(f"\nTotal rows: {len(data)}")
